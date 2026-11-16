@@ -7,20 +7,48 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
+
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    // Brand
+    primary: '#A8E788',
+    primaryText: '#24452D',
+
+    // Text
+    text: '#263326',
+    textSecondary: '#718071',
+
+    // Surfaces
+    background: '#F5F8F2',
+    backgroundElement: '#FFFFFF',
+    backgroundSelected: '#E6F3DE',
+
+    // Borders
+    border: '#DCE5D7',
+
+    heroBackground: '#24452D',
+    heroText: '#FFFFFF',
   },
+
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    // Brand
+    primary: '#A8E788',
+    primaryText: '#24452D',
+
+    // Text
+    text: '#F0F4EE',
+    textSecondary: '#A6B2A5',
+
+    // Surfaces
+    background: '#151C17',
+    backgroundElement: '#222C24',
+    backgroundSelected: '#2D3B30',
+
+    // Borders
+    border: '#3A493C',
+
+    heroBackground: '#2D3B30',
+    heroText: '#F0F4EE',
   },
 } as const;
 

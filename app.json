@@ -17,7 +17,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.ciudadania.GiroVerde"
     },
     "web": {
       "output": "server",
@@ -32,11 +33,33 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "GiroVerde utiliza tu ubicación para registrar la distancia y duración de tus trayectos en bicicleta.",
+          "locationAlwaysAndWhenInUsePermission": "GiroVerde utiliza tu ubicación durante tus trayectos, incluso cuando la aplicación está en segundo plano, para registrar correctamente la distancia y duración.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "a43dff2c-2da3-4265-be48-e22a4abc130b"
+      }
     }
   }
 }

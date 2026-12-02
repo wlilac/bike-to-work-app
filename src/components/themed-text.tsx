@@ -1,4 +1,4 @@
-import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
+import { Platform, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle } from 'react-native';
 
 import { Fonts, ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -6,12 +6,44 @@ import { useTheme } from '@/hooks/use-theme';
 export type ThemedTextProps = TextProps & {
   type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'link' | 'linkPrimary' | 'code';
   themeColor?: ThemeColor;
+  underline?: boolean;
 };
 
-export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
+export function ThemedText({
+  style,
+  type = 'default',
+  themeColor,
+  underline = false,
+  ...rest
+}: ThemedTextProps) {
   const theme = useTheme();
+  const baseColor = theme[themeColor ?? 'text'];
 
-  return <Text style={[{ color: theme[themeColor ?? 'text'] }, styles[type], style]} {...rest} />;
+  const textElement = (
+    <Text
+      style={[
+        { color: baseColor },
+        styles[type],
+        style,
+      ]}
+      {...rest}
+    />
+  );
+
+  if (underline) {
+    // Picks up color overrides from types like 'linkPrimary' or custom style props
+    const resolvedColor = StyleSheet.flatten(
+      [styles[type], style] as StyleProp<TextStyle>
+    )?.color ?? baseColor;
+
+    return (
+      <View style={[styles.underlineWrapper, { borderBottomColor: resolvedColor }]}>
+        {textElement}
+      </View>
+    );
+  }
+
+  return textElement;
 }
 
 const styles = StyleSheet.create({
@@ -53,5 +85,10 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.mono,
     fontWeight: Platform.select({ android: 700 }) ?? 500,
     fontSize: 12,
+  },
+  underlineWrapper: {
+    alignSelf: 'flex-start',
+    borderBottomWidth: 1.5, // Adjust thickness here (e.g., 1, 1.5, 2)
+    paddingBottom: 2,        // Adjust spacing between text and line here
   },
 });

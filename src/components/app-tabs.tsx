@@ -7,15 +7,17 @@ export default function AppTabs() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
 
+  const selectedColor = colors.accentText;
+
   return (
     <NativeTabs
       backgroundColor={colors.background}
       indicatorColor={colors.backgroundSelected}
       labelStyle={{
         color: colors.textSecondary,
-        selected: { color: colors.primaryText },
+        selected: { color: selectedColor },
       }}
-      tintColor={colors.primaryText}
+      tintColor={selectedColor}
     >
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
@@ -23,8 +25,8 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="rides">
-        <NativeTabs.Trigger.Icon sf="bicycle" md="directions_bike" />
-        <NativeTabs.Trigger.Label>Viajes</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" md="history" />
+        <NativeTabs.Trigger.Label>Historial</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="challenges">

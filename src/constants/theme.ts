@@ -28,6 +28,10 @@ export const Colors = {
 
     heroBackground: '#24452D',
     heroText: '#FFFFFF',
+
+    accentText: '#24452D',
+
+    error: '#B42318',
   },
 
   dark: {
@@ -49,6 +53,10 @@ export const Colors = {
 
     heroBackground: '#2D3B30',
     heroText: '#F0F4EE',
+
+    accentText: '#A8E788',
+    
+    error: '#F97066',
   },
 } as const;
 

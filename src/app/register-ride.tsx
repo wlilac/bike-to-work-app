@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
+  ActivityIndicator,
+  Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,192 +13,288 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { useTheme } from '@/hooks/use-theme';
-
-function isValidDate(dateString: string): boolean {
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dateString);
-
-  if (!match) {
-    return false;
-  }
-
-  const day = Number(match[1]);
-  const month = Number(match[2]);
-  const year = Number(match[3]);
-
-  const date = new Date(year, month - 1, day);
-
-  return (
-    date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day
-  );
-}
+import { getRideTypes, type RideTypeOption } from '@/lib/ride-types';
+import {
+  getTransportModes,
+  type TransportModeOption,
+} from '@/lib/transport-modes';
 
 export default function RegisterRideScreen() {
   const theme = useTheme();
 
-  const [date, setDate] = useState(() => {
-    const today = new Date();
-    const day = String(today.getDate()).padStart(2, '0');
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const year = today.getFullYear();
+  const [rideTypes, setRideTypes] = useState<RideTypeOption[]>([]);
+  const [transportModes, setTransportModes] = useState<
+    TransportModeOption[]
+  >([]);
 
-    return `${day}/${month}/${year}`;
-    });
-  const [distance, setDistance] = useState('');
-  const [duration, setDuration] = useState('');
-  const [notes, setNotes] = useState('');
+  const [selectedRideTypeId, setSelectedRideTypeId] =
+    useState<string | null>(null);
+  const [selectedTransportModeId, setSelectedTransportModeId] =
+    useState<string | null>(null);
 
-  const [success, setSuccess] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [selectionError, setSelectionError] = useState('');
 
-  function handleSubmit() {
+  async function loadOptions() {
+    setIsLoading(true);
     setError('');
-    setSuccess('');
 
-    const distanceValue = Number(distance);
-    const durationValue = Number(duration);
+    try {
+      const [types, modes] = await Promise.all([
+        getRideTypes(),
+        getTransportModes(),
+      ]);
 
-    if (!isValidDate(date)) {
-      setError('Introduce una fecha válida en formato DD/MM/AAAA.');
+      setRideTypes(types);
+      setTransportModes(modes);
+    } catch (err) {
+      console.error('Error loading ride options:', err);
+      setError('No se pudieron cargar las opciones del trayecto.');
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadOptions();
+  }, []);
+
+  function handleContinue() {
+    const selectedRideType = rideTypes.find(
+      (type) => type.id === selectedRideTypeId
+    );
+
+    const selectedTransportMode = transportModes.find(
+      (mode) => mode.id === selectedTransportModeId
+    );
+
+    if (!selectedRideTypeId || !selectedTransportModeId) {
+      setSelectionError(
+        'Por favor, selecciona el propósito y el transporte alternativo.'
+      );
       return;
     }
 
-    if (!distance.trim() || !Number.isFinite(distanceValue) || distanceValue <= 0) {
-      setError('Introduce una distancia válida mayor que cero.');
+    if (!selectedRideType || !selectedTransportMode) {
+      setSelectionError(
+        'No se pudieron recuperar tus selecciones. Inténtalo de nuevo.'
+      );
       return;
     }
 
-    if (duration.trim() && (!Number.isFinite(durationValue) || durationValue <= 0)) {
-      setError('Introduce una duración válida mayor que cero.');
-      return;
-    }
+    setSelectionError('');
 
-    setSuccess('Los datos del viaje son válidos. El registro aún no se ha guardado.');
-
-    console.log({
-      date,
-      distance_km: distanceValue,
-      duration_minutes: duration.trim() ? durationValue : null,
-      notes: notes.trim() || null,
+    router.push({
+      pathname: '/record-ride',
+      params: {
+        rideTypeId: selectedRideType.id,
+        rideTypeName: selectedRideType.name,
+        transportModeId: selectedTransportMode.id,
+        transportModeName: selectedTransportMode.name,
+      },
     });
   }
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView
-          style={styles.keyboardView}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
         >
-          <ScrollView contentContainerStyle={styles.content}>
-            <View style={styles.heading}>
-              <ThemedText type="title">Registrar viaje</ThemedText>
+          <View style={styles.heading}>
+            <ThemedText type="title">
+              Preparado para salir
+            </ThemedText>
+
+            <ThemedText themeColor="textSecondary">
+              Cuéntanos un poco sobre tu trayecto antes de comenzar.
+            </ThemedText>
+          </View>
+
+          {isLoading ? (
+            <View style={styles.message}>
+              <ActivityIndicator />
               <ThemedText themeColor="textSecondary">
-                Registra tu trayecto en bicicleta.
+                Cargando opciones...
               </ThemedText>
             </View>
-
-            <View style={styles.field}>
-              <ThemedText type="smallBold">Fecha</ThemedText>
-              <TextInput
-                value={date}
-                onChangeText={setDate}
-                placeholder="DD-MM-AAAA"
-                placeholderTextColor={theme.textSecondary}
-                style={[
-                  styles.input,
-                  {
-                    color: theme.text,
-                    backgroundColor: theme.backgroundElement,
-                    borderColor: theme.border,
-                  },
-                ]}
-              />
-            </View>
-
-            <View style={styles.field}>
-              <ThemedText type="smallBold">
-                Distancia (km) *
-              </ThemedText>
-              <TextInput
-                value={distance}
-                onChangeText={setDistance}
-                placeholder="Ej. 5.2"
-                placeholderTextColor={theme.textSecondary}
-                keyboardType="decimal-pad"
-                style={[
-                  styles.input,
-                  {
-                    color: theme.text,
-                    backgroundColor: theme.backgroundElement,
-                    borderColor: theme.border,
-                  },
-                ]}
-              />
-            </View>
-
-            <View style={styles.field}>
-              <ThemedText type="smallBold">
-                Duración (minutos)
-              </ThemedText>
-              <TextInput
-                value={duration}
-                onChangeText={setDuration}
-                placeholder="Ej. 25"
-                placeholderTextColor={theme.textSecondary}
-                keyboardType="number-pad"
-                style={[
-                  styles.input,
-                  {
-                    color: theme.text,
-                    backgroundColor: theme.backgroundElement,
-                    borderColor: theme.border,
-                  },
-                ]}
-              />
-            </View>
-
-            <View style={styles.field}>
-              <ThemedText type="smallBold">Notas (opcional)</ThemedText>
-              <TextInput
-                value={notes}
-                onChangeText={setNotes}
-                placeholder="Añade algún detalle sobre tu viaje..."
-                placeholderTextColor={theme.textSecondary}
-                multiline
-                numberOfLines={4}
-                textAlignVertical="top"
-                style={[
-                  styles.input,
-                  styles.notesInput,
-                  {
-                    color: theme.text,
-                    backgroundColor: theme.backgroundElement,
-                    borderColor: theme.border,
-                  },
-                ]}
-              />
-            </View>
-
-            {error ? (
+          ) : error ? (
+            <View style={styles.message}>
               <ThemedText themeColor="text">
                 {error}
               </ThemedText>
-            ) : null}
-
-            {success ? (
-              <ThemedText themeColor="primaryText">
-                {success}
+              <Button
+                title="Reintentar"
+                onPress={loadOptions}
+              />
+            </View>
+          ) : rideTypes.length === 0 || transportModes.length === 0 ? (
+            <View style={styles.message}>
+              <ThemedText themeColor="textSecondary">
+                No hay opciones disponibles para registrar el trayecto.
               </ThemedText>
-            ) : null}
+            </View>
+          ) : (
+            <>
+              <View style={styles.section}>
+                <View style={styles.sectionHeading}>
+                  <ThemedText type="smallBold">
+                    ¿Cuál es el propósito de tu trayecto?
+                  </ThemedText>
+                </View>
 
+                <View style={styles.options}>
+                  {rideTypes.map((type) => {
+                    const isSelected = selectedRideTypeId === type.id;
+
+                    return (
+                      <Pressable
+                        key={type.id}
+                        onPress={() => {
+                          setSelectedRideTypeId(type.id);
+                          setSelectionError('');
+                        }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: isSelected }}
+                        style={[
+                          styles.option,
+                          {
+                            backgroundColor: theme.backgroundElement,
+                            borderColor: isSelected
+                              ? theme.text
+                              : theme.border,
+                            borderWidth: isSelected ? 2 : 1,
+                          },
+                        ]}
+                      >
+                        <View style={styles.optionText}>
+                          <ThemedText type="smallBold">
+                            {type.name}
+                          </ThemedText>
+
+                          {type.description ? (
+                            <ThemedText
+                              themeColor="textSecondary"
+                              type="small"
+                            >
+                              {type.description}
+                            </ThemedText>
+                          ) : null}
+                        </View>
+
+                        <View
+                          style={[
+                            styles.radio,
+                            {
+                              borderColor: isSelected
+                                ? theme.text
+                                : theme.border,
+                            },
+                          ]}
+                        >
+                          {isSelected ? (
+                            <View
+                              style={[
+                                styles.radioSelected,
+                                { backgroundColor: theme.text },
+                              ]}
+                            />
+                          ) : null}
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.section}>
+                <View style={styles.sectionHeading}>
+                  <ThemedText type="smallBold">
+                    ¿Cómo habrías realizado este viaje sin bicicleta?
+                  </ThemedText>
+
+                  <ThemedText themeColor="textSecondary" type="small">
+                    Selecciona el medio de transporte que habrías utilizado
+                    en su lugar.
+                  </ThemedText>
+                </View>
+
+                <View style={styles.options}>
+                  {transportModes.map((mode) => {
+                    const isSelected =
+                      selectedTransportModeId === mode.id;
+
+                    return (
+                      <Pressable
+                        key={mode.id}
+                        onPress={() => {
+                          setSelectedTransportModeId(mode.id);
+                          setSelectionError('');
+                        }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: isSelected }}
+                        style={[
+                          styles.option,
+                          {
+                            backgroundColor: theme.backgroundElement,
+                            borderColor: isSelected
+                              ? theme.text
+                              : theme.border,
+                            borderWidth: isSelected ? 2 : 1,
+                          },
+                        ]}
+                      >
+                        <View style={styles.optionText}>
+                          <ThemedText type="smallBold">
+                            {mode.name}
+                          </ThemedText>
+                        </View>
+
+                        <View
+                          style={[
+                            styles.radio,
+                            {
+                              borderColor: isSelected
+                                ? theme.text
+                                : theme.border,
+                            },
+                          ]}
+                        >
+                          {isSelected ? (
+                            <View
+                              style={[
+                                styles.radioSelected,
+                                { backgroundColor: theme.text },
+                              ]}
+                            />
+                          ) : null}
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            </>
+          )}
+
+          {selectionError ? (
+            <ThemedText themeColor="text">
+              {selectionError}
+            </ThemedText>
+          ) : null}
+
+          {!isLoading &&
+          !error &&
+          rideTypes.length > 0 &&
+          transportModes.length > 0 ? (
             <Button
-              title="Guardar viaje"
-              onPress={handleSubmit}
+              title="Continuar"
+              onPress={handleContinue}
             />
-          </ScrollView>
-        </KeyboardAvoidingView>
+          ) : null}
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -211,11 +307,9 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  keyboardView: {
-    flex: 1,
-  },
   content: {
     padding: 24,
+    paddingBottom: 48,
     gap: 24,
     width: '100%',
     maxWidth: 600,
@@ -224,18 +318,44 @@ const styles = StyleSheet.create({
   heading: {
     gap: 8,
   },
-  field: {
-    gap: 8,
+  section: {
+    gap: 12,
   },
-  input: {
-    minHeight: 52,
-    borderWidth: 1,
+  sectionHeading: {
+    gap: 6,
+  },
+  options: {
+    gap: 12,
+  },
+  option: {
+    minHeight: 72,
     borderRadius: 12,
-    paddingHorizontal: 14,
-    fontSize: 16,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 16,
   },
-  notesInput: {
-    minHeight: 110,
-    paddingTop: 14,
+  optionText: {
+    flex: 1,
+    gap: 4,
+  },
+  radio: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioSelected: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  message: {
+    gap: 16,
+    alignItems: 'center',
+    paddingVertical: 24,
   },
 });

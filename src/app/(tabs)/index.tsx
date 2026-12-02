@@ -1,33 +1,167 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAuth } from '@/contexts/auth-context';
 import { router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+
+import {
+  getChallengeProgress,
+  type ChallengeProgress,
+} from '@/lib/challenge-progress';
+import {
+  getMyStats,
+  type ParticipantStats,
+} from '@/lib/participant-stats';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ErrorMessage } from '@/components/ui/error-message';
 import { BottomTabInset, MaxContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+function getChallengeUnit(typeCode: string): string {
+  switch (typeCode) {
+    case 'distance':
+      return 'km';
+    case 'frequency':
+      return 'trayectos';
+    case 'consistency':
+      return 'días';
+    case 'co2_reduction':
+      return 'kg CO₂';
+    default:
+      return '';
+  }
+}
+
+function formatChallengeValue(
+  value: number,
+  typeCode: string
+): string {
+  return value.toLocaleString('es-BO', {
+    maximumFractionDigits:
+      typeCode === 'frequency' || typeCode === 'consistency' ? 0 : 1,
+  });
+}
+
+function formatDate(date: string): string {
+  return new Date(`${date}T12:00:00`).toLocaleDateString('es-BO', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function formatTimestampDate(timestamp: string): string {
+  return new Date(timestamp).toLocaleDateString('es-BO', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 export default function HomeScreen() {
   const theme = useTheme();
+  const { profile, session } = useAuth();
 
+  const [stats, setStats] = useState<ParticipantStats | null>(null);
+  const [isLoadingStats, setIsLoadingStats] = useState(true);
+  const [statsError, setStatsError] = useState('');
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  
+  const [challenges, setChallenges] = useState<ChallengeProgress[]>([]);
+  const [isLoadingChallenges, setIsLoadingChallenges] = useState(true);
+  const [challengeError, setChallengeError] = useState('');
+
+  const loadHomeData = useCallback(
+    async (
+      isRefresh = false,
+      isRequestActive: () => boolean = () => true
+    ) => {
+      if (isRefresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoadingStats(true);
+        setIsLoadingChallenges(true);
+      }
+
+      setStatsError('');
+      setChallengeError('');
+
+      try {
+        const [statsResult, challengesResult] = await Promise.allSettled([
+          getMyStats(),
+          getChallengeProgress(new Date().toISOString()),
+        ]);
+
+        if (!isRequestActive()) return;
+
+        if (statsResult.status === 'fulfilled') {
+          setStats(statsResult.value);
+        } else {
+          console.error('Error loading participant statistics:', statsResult.reason);
+          setStatsError('No se pudieron cargar tus estadísticas.');
+        }
+
+        if (challengesResult.status === 'fulfilled') {
+          setChallenges(challengesResult.value);
+        } else {
+          console.error('Error loading challenges:', challengesResult.reason);
+          setChallengeError('No se pudieron cargar tus desafíos.');
+        }
+      } finally {
+        if (isRequestActive()) {
+          if (isRefresh) {
+            setIsRefreshing(false);
+          } else {
+            setIsLoadingStats(false);
+            setIsLoadingChallenges(false);
+          }
+        }
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    let isActive = true;
+
+    if (session?.user.id) {
+      loadHomeData(false, () => isActive);
+    }
+
+    return () => {
+      isActive = false;
+    };
+  }, [session?.user.id, loadHomeData]);
+
+  const activeChallenges = challenges.filter(
+    (challenge) => !challenge.hasReachedTarget
+  );
+  
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView
+          style={styles.scrollView}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => loadHomeData(true)}
+              tintColor={theme.primary}
+            />
+          }
         >
           {/* Greeting */}
           <View style={styles.header}>
             <View>
-              <ThemedText themeColor="textSecondary" type="small">
-                TU ESPACIO DE MOVILIDAD
-              </ThemedText>
               <ThemedText style={styles.greeting}>
-                ¡Hola! 👋
+                ¡Hola, {profile?.first_name ?? 'participante'}! 👋
               </ThemedText>
             </View>
           </View>
@@ -72,72 +206,169 @@ export default function HomeScreen() {
             <View style={styles.statsRow}>
               <Card style={styles.statCard}>
                 <ThemedText themeColor="textSecondary" type="small">
-                  DISTANCIA
+                  VIAJES
                 </ThemedText>
                 <ThemedText style={styles.statValue}>
-                  42.5
+                  {isLoadingStats
+                    ? '…'
+                    : stats?.completedRides ?? '--'}
                 </ThemedText>
                 <ThemedText themeColor="textSecondary" type="small">
-                  kilómetros
+                  completados
                 </ThemedText>
               </Card>
 
               <Card style={styles.statCard}>
                 <ThemedText themeColor="textSecondary" type="small">
+                  DISTANCIA
+                </ThemedText>
+                <ThemedText style={styles.statValue}>
+                  {isLoadingStats
+                    ? '…'
+                    : stats?.totalDistanceKm.toFixed(1) ?? '--'}
+                </ThemedText>
+                <ThemedText themeColor="textSecondary" type="small">
+                  kilómetros
+                </ThemedText>
+              </Card>
+            </View>
+
+            <View style={styles.statsRow}>
+              <Card style={styles.statCard}>
+                <ThemedText themeColor="textSecondary" type="small">
                   CO₂ AHORRADO
                 </ThemedText>
                 <ThemedText style={styles.statValue}>
-                  8.4
+                  {isLoadingStats
+                    ? '…'
+                    : stats?.totalCo2AvoidedKg.toFixed(1) ?? '--'}
                 </ThemedText>
                 <ThemedText themeColor="textSecondary" type="small">
                   kilogramos
                 </ThemedText>
               </Card>
+
+              <Card style={styles.statCard}>
+                <ThemedText themeColor="textSecondary" type="small">
+                  PUNTOS
+                </ThemedText>
+                <ThemedText style={styles.statValue}>
+                  {isLoadingStats
+                    ? '…'
+                    : stats?.totalPoints ?? '--'}
+                </ThemedText>
+                <ThemedText themeColor="textSecondary" type="small">
+                  puntos acumulados
+                </ThemedText>
+              </Card>
             </View>
+
+            {statsError ? (
+              <ThemedText themeColor="textSecondary" type="small">
+                {statsError}
+              </ThemedText>
+            ) : null}
           </View>
 
-          {/* Monthly challenge */}
+          {/* Active challenges */}
           <View style={styles.section}>
             <ThemedText type="subtitle" style={styles.sectionTitle}>
-              Tu desafío
+              Tus desafíos en progreso
             </ThemedText>
 
-            <Card style={styles.challengeCard}>
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                DESAFÍO DEL MES
+            {isLoadingChallenges ? (
+              <ThemedText themeColor="textSecondary">
+                Cargando tus desafíos...
               </ThemedText>
+            ) : null}
 
-              <ThemedText style={styles.challengeTitle}>
-                60 km en bicicleta
-              </ThemedText>
+            {challengeError ? (
+              <ErrorMessage>{challengeError}</ErrorMessage>
+            ) : null}
 
-              <View style={styles.progressLabels}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Tu progreso
-                </ThemedText>
+            {!isLoadingChallenges &&
+            !challengeError &&
+            activeChallenges.length === 0 ? (
+              <Card style={styles.challengeCard}>
                 <ThemedText type="smallBold">
-                  42.5 / 60 km
+                  No tienes desafíos activos
                 </ThemedText>
-              </View>
+                <ThemedText themeColor="textSecondary">
+                  Cuando te unas a un desafío, aparecerá aquí.
+                </ThemedText>
+              </Card>
+            ) : null}
 
-              <View
-                style={[
-                  styles.progressTrack,
-                  { backgroundColor: theme.backgroundSelected },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.progressFill,
-                    { backgroundColor: theme.primary },
-                  ]}
-                />
-              </View>
+            {activeChallenges.map((challenge) => {
+              const unit = getChallengeUnit(challenge.typeCode);
 
-              <ThemedText type="small" themeColor="textSecondary">
-                ¡Ya completaste el 71% del desafío!
-              </ThemedText>
-            </Card>
+              return (
+                <Card key={challenge.id} style={styles.challengeCard}>
+                  <ThemedText style={styles.challengeTitle}>
+                    {challenge.name}
+                  </ThemedText>
+
+                  {challenge.description ? (
+                    <ThemedText themeColor="textSecondary">
+                      {challenge.description}
+                    </ThemedText>
+                  ) : null}
+
+                  {challenge.isSupported &&
+                  challenge.currentValue !== null &&
+                  challenge.targetValue !== null &&
+                  challenge.progressPercentage !== null ? (
+                    <>
+                      <View style={styles.progressLabels}>
+                        <ThemedText type="small" themeColor="textSecondary">
+                          {(challenge.progressPercentage ?? 0).toFixed(0)}% completado
+                        </ThemedText>
+
+                        <ThemedText type="smallBold">
+                          {formatChallengeValue(
+                            challenge.currentValue,
+                            challenge.typeCode
+                          )}{' '}
+                          /{' '}
+                          {formatChallengeValue(
+                            challenge.targetValue,
+                            challenge.typeCode
+                          )}{' '}
+                          {unit}
+                        </ThemedText>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.progressTrack,
+                          { backgroundColor: theme.backgroundSelected },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.progressFill,
+                            {
+                              backgroundColor: theme.primary,
+                              width: `${challenge.progressPercentage}%`,
+                            },
+                          ]}
+                        />
+                      </View>
+                    </>
+                  ) : (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {challenge.typeCode === 'team_distance'
+                        ? 'El seguimiento del progreso grupal estará disponible próximamente.'
+                        : 'El seguimiento de este desafío aún no está disponible.'}
+                    </ThemedText>
+                  )}
+                  
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Finaliza el {formatDate(challenge.endDate)}
+                  </ThemedText>
+                </Card>
+              );
+            })}
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -146,12 +377,15 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  scrollView: {
+    width: '100%',
+  },
   container: {
     flex: 1,
   },
   safeArea: {
     flex: 1,
-    alignItems: 'center',
+    alignItems:'center',
   },
   content: {
     width: '100%',
@@ -223,7 +457,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   progressFill: {
-    width: '71%',
     height: '100%',
     borderRadius: 10,
   },

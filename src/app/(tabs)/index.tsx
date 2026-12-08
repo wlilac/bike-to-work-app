@@ -1,4 +1,4 @@
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/contexts/auth-context';
@@ -9,6 +9,7 @@ import {
   getChallengeProgress,
   type ChallengeProgress,
 } from '@/lib/challenge-progress';
+import { withdrawFromChallenge } from '@/lib/challenges';
 import {
   getMyStats,
   type ParticipantStats,
@@ -75,6 +76,9 @@ export default function HomeScreen() {
   const [challenges, setChallenges] = useState<ChallengeProgress[]>([]);
   const [isLoadingChallenges, setIsLoadingChallenges] = useState(true);
   const [challengeError, setChallengeError] = useState('');
+  const [withdrawingChallengeId, setWithdrawingChallengeId] = useState<string | null>(
+    null
+  );
 
   const loadHomeData = useCallback(
     async (
@@ -141,6 +145,21 @@ export default function HomeScreen() {
   const activeChallenges = challenges.filter(
     (challenge) => !challenge.hasReachedTarget
   );
+
+  const handleWithdraw = async (challengeId: string) => {
+    setWithdrawingChallengeId(challengeId);
+    setChallengeError('');
+
+    try {
+      await withdrawFromChallenge(challengeId);
+      await loadHomeData(true);
+    } catch (err) {
+      console.error('Error withdrawing from challenge:', err);
+      setChallengeError('No se pudo abandonar el desafío. Inténtalo de nuevo.');
+    } finally {
+      setWithdrawingChallengeId(null);
+    }
+  };
   
   return (
     <ThemedView style={styles.container}>
@@ -366,6 +385,34 @@ export default function HomeScreen() {
                   <ThemedText type="small" themeColor="textSecondary">
                     Finaliza el {formatDate(challenge.endDate)}
                   </ThemedText>
+
+                  <Button
+                    title={
+                      withdrawingChallengeId === challenge.id
+                        ? 'Abandonando...'
+                        : 'Abandonar desafío'
+                    }
+                    disabled={withdrawingChallengeId !== null}
+                    onPress={() => {
+                      Alert.alert(
+                        'Abandonar desafío',
+                        `¿Estás seguro de que quieres abandonar "${challenge.name}"? Tu progreso se conservará, pero dejarás de participar.`,
+                        [
+                          {
+                            text: 'Cancelar',
+                            style: 'cancel',
+                          },
+                          {
+                            text: 'Abandonar',
+                            style: 'destructive',
+                            onPress: () => {
+                              void handleWithdraw(challenge.id);
+                            },
+                          },
+                        ]
+                      );
+                    }}
+                  />
                 </Card>
               );
             })}

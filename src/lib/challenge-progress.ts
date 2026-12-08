@@ -119,12 +119,16 @@ function calculateChallengeProgress(
       ? null
       : Number(challenge.target_value);
 
+  const challengeStart = getLocalMidnight(challenge.start_date);
+
   const challengeRides = rides.filter((ride) => {
     const rideDate = getLocalDateKey(ride.started_at);
+    const registeredAt = new Date(ride.created_at);
 
     return (
       rideDate >= challenge.start_date &&
-      rideDate <= challenge.end_date
+      rideDate <= challenge.end_date &&
+      registeredAt >= challengeStart
     );
   });
 
@@ -226,7 +230,8 @@ export async function getChallengeProgress(
     await supabase
       .from('challenge_participants')
       .select('challenge_id')
-      .eq('user_id', user.id);
+      .eq('user_id', user.id)
+      .is('withdrawn_at', null);
 
   if (participationError) throw participationError;
 
@@ -337,7 +342,8 @@ export async function getChallengeHistory(): Promise<ChallengeProgress[]> {
     await supabase
       .from('challenge_participants')
       .select('challenge_id')
-      .eq('user_id', user.id);
+      .eq('user_id', user.id)
+      .is('withdrawn_at', null);
 
   if (participationError) throw participationError;
 

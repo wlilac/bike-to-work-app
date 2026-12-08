@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { ErrorMessage } from '@/components/ui/error-message';
+import { ScreenContainer } from '@/components/ui/screen-container';
 import { useAuth } from '@/contexts/auth-context';
 
 import { supabase } from '@/lib/supabase';
@@ -72,6 +71,26 @@ export default function ProfileScreen() {
     };
   }, [profile?.company_id]);
 
+  function confirmSignOut() {
+    Alert.alert(
+      'Cerrar sesión',
+      '¿Estás seguro de que quieres cerrar sesión?',
+      [
+        {
+          text: 'Cancelar',
+          style: 'cancel',
+        },
+        {
+          text: 'Cerrar sesión',
+          style: 'destructive',
+          onPress: () => {
+            void handleSignOut();
+          },
+        },
+      ]
+    );
+  }
+
   async function handleSignOut() {
     setError('');
     setIsSubmitting(true);
@@ -87,97 +106,76 @@ export default function ProfileScreen() {
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.content}>
-        <ScrollView
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.header}>
-            <ThemedText type="title">Mi perfil</ThemedText>
+    <ScreenContainer>
+      <View style={styles.header}>
+        <ThemedText type="title">Mi perfil</ThemedText>
+      </View>
 
-            <ThemedText themeColor="textSecondary">
-              Gestiona tu cuenta y tus preferencias.
-            </ThemedText>
-          </View>
+      <View style={styles.section}>
+        <ThemedText style={styles.sectionTitle}>
+          Información personal
+        </ThemedText>
 
-          <View style={styles.section}>
-            <ThemedText style={styles.sectionTitle}>
-              Información personal
-            </ThemedText>
-
-            {isProfileLoading ? (
+        {isProfileLoading ? (
+          <ThemedText themeColor="textSecondary">
+            Cargando información...
+          </ThemedText>
+        ) : profileError ? (
+          <ErrorMessage>{profileError}</ErrorMessage>
+        ) : profile ? (
+          <View style={styles.infoCard}>
+            <View style={styles.infoRow}>
               <ThemedText themeColor="textSecondary">
-                Cargando información...
+                Nombre
               </ThemedText>
-            ) : profileError ? (
-              <ErrorMessage>{profileError}</ErrorMessage>
-            ) : profile ? (
-              <View style={styles.infoCard}>
-                <View style={styles.infoRow}>
-                  <ThemedText themeColor="textSecondary">
-                    Nombre
-                  </ThemedText>
-                  <ThemedText style={styles.infoValue}>
-                    {profile.first_name} {profile.last_name}
-                  </ThemedText>
-                </View>
+              <ThemedText style={styles.infoValue}>
+                {profile.first_name} {profile.last_name}
+              </ThemedText>
+            </View>
 
-                <View style={styles.infoRow}>
-                  <ThemedText themeColor="textSecondary">
-                    Correo electrónico
-                  </ThemedText>
-                  <ThemedText style={styles.infoValue}>
-                    {profile.email}
-                  </ThemedText>
-                </View>
-
-                <View style={styles.infoRow}>
-                  <ThemedText themeColor="textSecondary">
-                    Organización
-                  </ThemedText>
-
-                  <ThemedText style={styles.infoValue}>
-                    {isCompanyLoading
-                      ? 'Cargando...'
-                      : companyError
-                        ? companyError
-                        : companyName ?? 'Sin organización asignada'}
-                  </ThemedText>
-                </View>
-
-              </View>
-            ) : (
+            <View style={styles.infoRow}>
               <ThemedText themeColor="textSecondary">
-                No se encontró información del perfil.
+                Correo electrónico
               </ThemedText>
-            )}
+              <ThemedText style={styles.infoValue}>
+                {profile.email}
+              </ThemedText>
+            </View>
+
+            <View style={styles.infoRow}>
+              <ThemedText themeColor="textSecondary">
+                Organización
+              </ThemedText>
+              <ThemedText style={styles.infoValue}>
+                {isCompanyLoading
+                  ? 'Cargando...'
+                  : companyError
+                    ? companyError
+                    : companyName ?? 'Sin organización asignada'}
+              </ThemedText>
+            </View>
           </View>
+        ) : (
+          <ThemedText themeColor="textSecondary">
+            No se encontró información del perfil.
+          </ThemedText>
+        )}
+      </View>
 
-          {error ? (
-            <ErrorMessage>{error}</ErrorMessage>
-          ) : null}
+      {error ? <ErrorMessage>{error}</ErrorMessage> : null}
 
-          <Button
-            title={isSubmitting ? 'Cerrando sesión...' : 'Cerrar sesión'}
-            onPress={handleSignOut}
-            disabled={isSubmitting}
-          />
-        </ScrollView>
-      </SafeAreaView>
-    </ThemedView>
+      <View style={styles.section}>
+        <Button
+          title={isSubmitting ? 'Cerrando sesión...' : 'Cerrar sesión'}
+          onPress={confirmSignOut}
+          disabled={isSubmitting}
+        />
+      </View>
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    flex: 1,
-    padding: 24,
-    gap: 12,
-  },
   header: {
     gap: 6,
   },

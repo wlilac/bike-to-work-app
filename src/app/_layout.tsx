@@ -67,6 +67,8 @@ function RootNavigator() {
         >
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="register-ride" />
+          <Stack.Screen name="record-ride" />
+          <Stack.Screen name="review-ride" />
         </Stack.Protected>
       </Stack>
     </>

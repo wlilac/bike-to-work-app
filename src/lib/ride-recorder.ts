@@ -106,6 +106,20 @@ export class RideRecorder {
     };
   }
 
+  discard(): void {
+    if (this.state !== 'recording' && this.state !== 'paused') {
+      throw new Error('There is no active ride to discard.');
+    }
+
+    this.subscription?.remove();
+    this.subscription = null;
+
+    this.distanceTracker.reset();
+    this.activeDurationMs = 0;
+    this.recordingStartedAt = null;
+    this.state = 'idle';
+  }
+
   private async startGpsSubscription(
     onDistanceUpdate: (distanceMeters: number) => void
   ): Promise<void> {

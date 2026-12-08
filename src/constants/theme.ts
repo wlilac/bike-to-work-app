@@ -32,6 +32,9 @@ export const Colors = {
     accentText: '#24452D',
 
     error: '#B42318',
+
+    danger: '#C96F6F',
+    onDanger: '#FFFFFF',
   },
 
   dark: {
@@ -57,6 +60,9 @@ export const Colors = {
     accentText: '#A8E788',
     
     error: '#F97066',
+
+    danger: '#C96F6F',
+    onDanger: '#FFFFFF',
   },
 } as const;
 

@@ -1,6 +1,11 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import {
+  router,
+  useLocalSearchParams,
+  usePreventRemove,
+} from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   ScrollView,
   StyleSheet,
   View,
@@ -44,6 +49,39 @@ export default function RecordRideScreen() {
   const [durationSeconds, setDurationSeconds] = useState(0);
   const [recordingError, setRecordingError] = useState('');
   const [startedAt, setStartedAt] = useState<string | null>(null);
+
+  const shouldPreventRemoval =
+  recordingState === 'recording' ||
+  recordingState === 'paused';
+
+  usePreventRemove(shouldPreventRemoval, ({ repeat }) => {
+    Alert.alert(
+      '¿Salir del registro?',
+      'Si sales ahora, perderás el trayecto que estás grabando. ¿Quieres continuar?',
+      [
+        {
+          text: 'Seguir grabando',
+          style: 'cancel',
+        },
+        {
+          text: 'Salir y descartar',
+          style: 'destructive',
+          onPress: () => {
+            try {
+              recorderRef.current.discard();
+              setRecordingState('idle');
+              repeat();
+            } catch (err) {
+              console.error('Error discarding ride:', err);
+              setRecordingError(
+                'No se pudo descartar el trayecto. Inténtalo de nuevo.'
+              );
+            }
+          },
+        },
+      ]
+    );
+  });
 
   useEffect(() => {
     if (recordingState !== 'recording') {

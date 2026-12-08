@@ -1,7 +1,12 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import {
+  useLocalSearchParams,
+  usePreventRemove,
+  useRouter,
+} from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -88,9 +93,48 @@ export default function ReviewRideScreen() {
   const [saveError, setSaveError] = useState('');
   const [hasSaved, setHasSaved] = useState(false);
 
+  const [isDiscarding, setIsDiscarding] = useState(false);
+
+  const disablePrevention = usePreventRemove(
+    !hasSaved && !isDiscarding,
+    () => {
+      handleDiscardRide();
+    }
+  );
+
   const [challenges, setChallenges] = useState<ChallengeProgress[]>([]);
   const [isLoadingChallenges, setIsLoadingChallenges] = useState(false);
   const [challengeError, setChallengeError] = useState('');
+
+  function handleDiscardRide() {
+    if (isSaving) {
+      Alert.alert(
+        'Guardando trayecto',
+        'Espera a que termine el proceso de guardado antes de salir.'
+      );
+      return;
+    }
+
+    Alert.alert(
+      'Descartar trayecto',
+      '¿Estás seguro de que quieres descartar este trayecto? Perderás los resultados y no se guardará en tu historial.',
+      [
+        {
+          text: 'Seguir revisando',
+          style: 'cancel',
+        },
+        {
+          text: 'Descartar trayecto',
+          style: 'destructive',
+          onPress: () => {
+            setIsDiscarding(true);
+            disablePrevention();
+            router.dismissTo('/register-ride');
+          },
+        },
+      ]
+    );
+  }
 
   useEffect(() => {
     let isActive = true;
@@ -416,6 +460,22 @@ export default function ReviewRideScreen() {
                   </ThemedText>
                 )}
               </Pressable>
+
+              <Pressable
+                onPress={handleDiscardRide}
+                disabled={isSaving || hasSaved}
+                style={[
+                  styles.saveButton,
+                  { backgroundColor: theme.danger },
+                ]}
+              >
+                <ThemedText
+                  type="smallBold"
+                  style={{ color: theme.onDanger }}
+                >
+                  Descartar trayecto
+                </ThemedText>
+              </Pressable>
             </>
           ) : null}
         </ScrollView>
@@ -482,106 +542,6 @@ export default function ReviewRideScreen() {
                       </View>
                     </View>
                   ) : null}
-
-                  <View style={styles.modalChallenges}>
-                    <ThemedText type="smallBold">
-                      Progreso de tus desafíos
-                    </ThemedText>
-
-                    {isLoadingChallenges ? (
-                      <View style={styles.message}>
-                        <ActivityIndicator />
-                        <ThemedText themeColor="textSecondary" type="small">
-                          Actualizando progreso...
-                        </ThemedText>
-                      </View>
-                    ) : challengeError ? (
-                      <ThemedText themeColor="textSecondary" type="small">
-                        {challengeError}
-                      </ThemedText>
-                    ) : challenges.length === 0 ? (
-                      <ThemedText themeColor="textSecondary" type="small">
-                        No tienes desafíos activos en los que participes actualmente.
-                      </ThemedText>
-                    ) : (
-                      <View style={styles.challengeList}>
-                        {challenges.map((challenge) => (
-                          <View key={challenge.id} style={styles.challenge}>
-                            <View style={styles.challengeHeading}>
-                              <View style={styles.challengeTitle}>
-                                <ThemedText type="smallBold">
-                                  {challenge.name}
-                                </ThemedText>
-                                {challenge.description ? (
-                                  <ThemedText
-                                    themeColor="textSecondary"
-                                    type="small"
-                                  >
-                                    {challenge.description}
-                                  </ThemedText>
-                                ) : null}
-                              </View>
-
-                              {challenge.isSupported &&
-                              challenge.progressPercentage !== null ? (
-                                <ThemedText
-                                  type="smallBold"
-                                  themeColor="accentText"
-                                >
-                                  {Math.round(challenge.progressPercentage)}%
-                                </ThemedText>
-                              ) : null}
-                            </View>
-
-                            {challenge.isSupported &&
-                            challenge.currentValue !== null &&
-                            challenge.targetValue !== null &&
-                            challenge.progressPercentage !== null ? (
-                              <>
-                                <View
-                                  style={[
-                                    styles.progressTrack,
-                                    { backgroundColor: theme.border },
-                                  ]}
-                                >
-                                  <View
-                                    style={[
-                                      styles.progressFill,
-                                      {
-                                        width: `${challenge.progressPercentage}%`,
-                                        backgroundColor: theme.primary,
-                                      },
-                                    ]}
-                                  />
-                                </View>
-
-                                <ThemedText
-                                  themeColor="textSecondary"
-                                  type="small"
-                                >
-                                  {formatChallengeValue(
-                                    challenge.typeCode,
-                                    challenge.currentValue
-                                  )}{' '}
-                                  de{' '}
-                                  {formatChallengeValue(
-                                    challenge.typeCode,
-                                    challenge.targetValue
-                                  )}
-                                </ThemedText>
-                              </>
-                            ) : (
-                              <ThemedText themeColor="textSecondary" type="small">
-                                {challenge.typeCode === 'team_distance'
-                                  ? 'El progreso del equipo estará disponible próximamente.'
-                                  : 'No se puede mostrar el progreso de este desafío.'}
-                              </ThemedText>
-                            )}
-                          </View>
-                        ))}
-                      </View>
-                    )}
-                  </View>
                 </ScrollView>
 
                 <Pressable

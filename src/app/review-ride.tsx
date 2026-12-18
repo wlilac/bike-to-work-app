@@ -25,9 +25,11 @@ import { getRideTypes } from '@/lib/ride-types';
 import { getTransportModes } from '@/lib/transport-modes';
 
 import {
-  getChallengeProgress,
-  type ChallengeProgress,
-} from '@/lib/challenge-progress';
+  getRideDraft,
+  removeRideDraft,
+  type RideDraft,
+} from '@/lib/ride-drafts';
+
 import { submitCompletedRide } from '@/lib/rides';
 
 function formatDuration(totalSeconds: number): string {
@@ -42,52 +44,25 @@ function formatDuration(totalSeconds: number): string {
   return `${minutes} min ${String(seconds).padStart(2, '0')} s`;
 }
 
-function formatChallengeValue(
-  typeCode: string,
-  value: number
-): string {
-  switch (typeCode) {
-    case 'distance':
-      return `${value.toFixed(2)} km`;
-
-    case 'frequency':
-      return `${value} ${value === 1 ? 'trayecto' : 'trayectos'}`;
-
-    case 'consistency':
-      return `${value} ${value === 1 ? 'día' : 'días'}`;
-
-    case 'co2_reduction':
-      return `${value.toFixed(3)} kg`;
-
-    default:
-      return String(value);
-  }
-}
-
 export default function ReviewRideScreen() {
   const theme = useTheme();
   const router = useRouter();
 
   const {
-    rideTypeId,
-    transportModeId,
-    distanceMeters,
-    durationSeconds,
-    startedAt,
-    endedAt,
+    draftId,
   } = useLocalSearchParams<{
-    rideTypeId?: string;
-    transportModeId?: string;
-    distanceMeters?: string;
-    durationSeconds?: string;
-    startedAt?: string;
-    endedAt?: string;
+    draftId?: string;
   }>();
 
   const [calculations, setCalculations] =
     useState<RideCalculations | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const [rideTypeName, setRideTypeName] = useState('');
+  const [transportModeName, setTransportModeName] = useState('');
+
+  const [rideDraft, setRideDraft] = useState<RideDraft | null>(null);
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -102,11 +77,7 @@ export default function ReviewRideScreen() {
     }
   );
 
-  const [challenges, setChallenges] = useState<ChallengeProgress[]>([]);
-  const [isLoadingChallenges, setIsLoadingChallenges] = useState(false);
-  const [challengeError, setChallengeError] = useState('');
-
-  function handleDiscardRide() {
+  async function handleDiscardRide() {
     if (isSaving) {
       Alert.alert(
         'Guardando trayecto',
@@ -126,10 +97,23 @@ export default function ReviewRideScreen() {
         {
           text: 'Descartar trayecto',
           style: 'destructive',
-          onPress: () => {
-            setIsDiscarding(true);
-            disablePrevention();
-            router.dismissTo('/register-ride');
+          onPress: async () => {
+            try {
+              if (draftId) {
+                await removeRideDraft(draftId);
+              }
+
+              setIsDiscarding(true);
+              disablePrevention();
+              router.dismissTo('/(tabs)');
+            } catch (err) {
+              console.error('Error discarding ride draft:', err);
+
+              Alert.alert(
+                'Error',
+                'No se pudo descartar el trayecto. Inténtalo de nuevo.'
+              );
+            }
           },
         },
       ]
@@ -144,28 +128,44 @@ export default function ReviewRideScreen() {
       setError('');
 
       setCalculations(null);
-      setChallenges([]);
+      setRideDraft(null);
+      setRideTypeName('');
+      setTransportModeName('');
 
       try {
+        if (!draftId) {
+          throw new Error('No se pudo identificar el trayecto guardado.');
+        }
+
+        const draft = await getRideDraft(draftId);
+
+        if (!draft) {
+          throw new Error('No se encontró el trayecto guardado.');
+        }
+
+        const {
+          rideTypeId: savedRideTypeId,
+          transportModeId: savedTransportModeId,
+          distanceMeters: savedDistanceMeters,
+          durationSeconds: savedDurationSeconds,
+          startedAt: savedStartedAt,
+          endedAt: savedEndedAt,
+        } = draft;
+
         if (
-          !rideTypeId ||
-          !transportModeId ||
-          !distanceMeters ||
-          !durationSeconds ||
-          !startedAt ||
-          !endedAt
+          !savedRideTypeId ||
+          !savedTransportModeId ||
+          !savedStartedAt ||
+          !savedEndedAt
         ) {
           throw new Error('Faltan datos necesarios para revisar el trayecto.');
         }
 
-        const parsedDistance = Number(distanceMeters);
-        const parsedDuration = Number(durationSeconds);
-
         if (
-          !Number.isFinite(parsedDistance) ||
-          parsedDistance < 0 ||
-          !Number.isFinite(parsedDuration) ||
-          parsedDuration < 0
+          !Number.isFinite(savedDistanceMeters) ||
+          savedDistanceMeters < 0 ||
+          !Number.isFinite(savedDurationSeconds) ||
+          savedDurationSeconds < 0
         ) {
           throw new Error('Los datos de distancia o duración no son válidos.');
         }
@@ -177,11 +177,11 @@ export default function ReviewRideScreen() {
         ]);
 
         const selectedRideType = rideTypes.find(
-          (type) => type.id === rideTypeId
+          (type) => type.id === savedRideTypeId
         );
 
         const selectedTransportMode = transportModes.find(
-          (mode) => mode.id === transportModeId
+          (mode) => mode.id === savedTransportModeId
         );
 
         if (!selectedRideType || !selectedTransportMode) {
@@ -191,14 +191,17 @@ export default function ReviewRideScreen() {
         }
 
         const result = calculateRideStats({
-          distanceMeters: parsedDistance,
+          distanceMeters: savedDistanceMeters,
           rideTypeCode: selectedRideType.code,
           transportModeCode: selectedTransportMode.code,
           settings,
         });
 
         if (isActive) {
+          setRideDraft(draft);
           setCalculations(result);
+          setRideTypeName(selectedRideType.name);
+          setTransportModeName(selectedTransportMode.name);
         }
       } catch (err) {
         console.error('Error calculating ride:', err);
@@ -222,78 +225,53 @@ export default function ReviewRideScreen() {
     return () => {
       isActive = false;
     };
-  }, [
-    rideTypeId,
-    transportModeId,
-    distanceMeters,
-    durationSeconds,
-    startedAt,
-    endedAt,
-  ]);
+  }, [draftId]);
 
   async function handleSaveRide() {
     if (isSaving || hasSaved) return;
 
-    if (
-      !calculations ||
-      !rideTypeId ||
-      !transportModeId ||
-      !startedAt ||
-      !endedAt
-    ) {
+    if (!calculations || !rideDraft) {
       setSaveError('Faltan datos necesarios para guardar el trayecto.');
       return;
     }
 
     setIsSaving(true);
     setSaveError('');
-    setChallengeError('');
 
     try {
       await submitCompletedRide({
-        ride_type: rideTypeId,
-        alternative_transport_mode: transportModeId,
-        started_at: startedAt,
-        ended_at: endedAt,
+        id: rideDraft.id,
+        ride_type: rideDraft.rideTypeId,
+        alternative_transport_mode: rideDraft.transportModeId,
+        started_at: rideDraft.startedAt,
+        ended_at: rideDraft.endedAt,
         distance_km: calculations.distanceKm,
-        duration_seconds: Number(durationSeconds),
+        duration_seconds: rideDraft.durationSeconds,
         co2_avoided_kg: calculations.co2AvoidedKg,
         points: calculations.totalPoints,
       });
 
+      // Supabase has confirmed that the ride exists.
+      setHasSaved(true);
+
+      try {
+        await removeRideDraft(rideDraft.id);
+      } catch (err) {
+        // The database save succeeded, even if local cleanup failed.
+        console.error('Error removing saved ride draft:', err);
+      }
     } catch (err) {
       console.error('Error saving ride:', err);
 
       setSaveError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo guardar el trayecto. Inténtalo nuevamente.'
-      );
-
-      setIsSaving(false);
-      return;
-    }
-
-    // The ride is saved. Do not attempt to save it again if
-    // the challenge-progress request fails.
-    setHasSaved(true);
-    setIsLoadingChallenges(true);
-
-    try {
-      const updatedChallenges = await getChallengeProgress(startedAt);
-      setChallenges(updatedChallenges);
-    } catch (err) {
-      console.error('Error loading challenge progress:', err);
-      setChallengeError(
-        'Tu trayecto se guardó, pero no se pudo actualizar el progreso de tus desafíos.'
+        'No se pudo guardar el trayecto. Comprueba tu conexión e inténtalo nuevamente.'
       );
     } finally {
-      setIsLoadingChallenges(false);
       setIsSaving(false);
     }
   }
 
-  const parsedDuration = Number(durationSeconds);
+  const parsedDuration = rideDraft?.durationSeconds ?? 0;
 
   return (
     <ThemedView style={styles.container}>
@@ -324,6 +302,41 @@ export default function ReviewRideScreen() {
             </View>
           ) : calculations ? (
             <>
+              {/* Ride details */}
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: theme.backgroundElement,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                >
+                  <ThemedText type="smallBold">
+                    Datos del trayecto
+                  </ThemedText>
+
+                  <View style={styles.statistics}>
+                    <View style={styles.statistic}>
+                      <ThemedText themeColor="textSecondary" type="small">
+                        Propósito
+                      </ThemedText>
+                      <ThemedText type="smallBold">
+                        {rideTypeName || 'No disponible'}
+                      </ThemedText>
+                    </View>
+
+                    <View style={styles.statistic}>
+                      <ThemedText themeColor="textSecondary" type="small">
+                        Transporte alt.
+                      </ThemedText>
+                      <ThemedText type="smallBold">
+                        {transportModeName || 'No disponible'}
+                      </ThemedText>
+                    </View>
+                  </View>
+                </View>
+
               {/* Ride statistics */}
               <View
                 style={[
@@ -431,7 +444,7 @@ export default function ReviewRideScreen() {
               </View>
 
               {saveError ? (
-                <ThemedText themeColor="text">
+                <ThemedText themeColor="error">
                   {saveError}
                 </ThemedText>
               ) : null}
@@ -659,9 +672,6 @@ const styles = StyleSheet.create({
   modalStat: {
     gap: 4,
     alignItems: 'center',
-  },
-  modalChallenges: {
-    gap: 16,
   },
   saveButton: {
     minHeight: 52,

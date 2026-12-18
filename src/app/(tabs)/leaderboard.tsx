@@ -127,15 +127,9 @@ export default function LeaderboardScreen() {
               const previousParticipant = participants[index - 1];
 
               const rank =
-                index > 0 &&
-                participant.totalPoints === previousParticipant.totalPoints &&
-                participant.completedRides === previousParticipant.completedRides
-                  ? participants.findIndex(
-                      (item) =>
-                        item.totalPoints === participant.totalPoints &&
-                        item.completedRides === participant.completedRides
-                    ) + 1
-                  : index + 1;
+                participants.findIndex(
+                  (item) => item.totalPoints === participant.totalPoints
+                ) + 1;
 
               const isCurrentUser =
                 participant.userId === profile?.id;
@@ -195,15 +189,9 @@ export default function LeaderboardScreen() {
             const previousCompany = companies[index - 1];
 
             const rank =
-              index > 0 &&
-              company.totalPoints === previousCompany.totalPoints &&
-              company.completedRides === previousCompany.completedRides
-                ? companies.findIndex(
-                    (item) =>
-                      item.totalPoints === company.totalPoints &&
-                      item.completedRides === company.completedRides
-                  ) + 1
-                : index + 1;
+              companies.findIndex(
+                (item) => item.totalPoints === company.totalPoints
+              ) + 1;
 
             const isCurrentCompany =
               company.companyId === profile?.company_id;

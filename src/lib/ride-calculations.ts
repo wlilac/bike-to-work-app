@@ -26,7 +26,9 @@ export function calculateRideStats({
   transportModeCode,
   settings,
 }: RideCalculationInput): RideCalculations {
-  const distanceKm = distanceMeters / 1000;
+  const distanceKm = Number(
+    (distanceMeters / 1000).toFixed(2)
+  );
 
   const distancePoints = Math.floor(
     distanceKm * settings.points_per_km

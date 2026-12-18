@@ -8,17 +8,53 @@ export type GpsSample = {
   speed: number | null;
 };
 
+export type LocationTrackingErrorCode =
+  | 'permission_denied'
+  | 'permission_settings_required'
+  | 'services_disabled';
+
+export class LocationTrackingError extends Error {
+  constructor(
+    public code: LocationTrackingErrorCode,
+    message: string
+  ) {
+    super(message);
+    this.name = 'LocationTrackingError';
+  }
+}
+
 export async function startForegroundLocationTracking(
-  onLocation: (sample: GpsSample) => void
+  onLocation: (sample: GpsSample) => void,
+  onError: (reason: string) => void
 ): Promise<Location.LocationSubscription> {
-  const { status } =
+  const permission =
     await Location.requestForegroundPermissionsAsync();
 
-  if (status !== 'granted') {
-    throw new Error('Location permission was not granted.');
+  if (!permission.granted) {
+    if (!permission.canAskAgain) {
+      throw new LocationTrackingError(
+        'permission_settings_required',
+        'Location permission must be enabled in device settings.'
+      );
+    }
+
+    throw new LocationTrackingError(
+      'permission_denied',
+      'Location permission was denied.'
+    );
   }
 
-  const subscription = await Location.watchPositionAsync(
+  const servicesEnabled =
+    await Location.hasServicesEnabledAsync();
+
+  if (!servicesEnabled) {
+    throw new LocationTrackingError(
+      'services_disabled',
+      'Location services are disabled on this device.'
+    );
+  }
+
+  return Location.watchPositionAsync(
     {
       accuracy: Location.Accuracy.High,
       timeInterval: 2000,
@@ -34,8 +70,7 @@ export async function startForegroundLocationTracking(
       };
 
       onLocation(sample);
-    }
+    },
+    onError
   );
-
-  return subscription;
 }

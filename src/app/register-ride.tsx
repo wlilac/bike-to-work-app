@@ -214,11 +214,6 @@ export default function RegisterRideScreen() {
                   <ThemedText type="smallBold">
                     ¿Cómo habrías realizado este viaje sin bicicleta?
                   </ThemedText>
-
-                  <ThemedText themeColor="textSecondary" type="small">
-                    Selecciona el medio de transporte que habrías utilizado
-                    en su lugar.
-                  </ThemedText>
                 </View>
 
                 <View style={styles.options}>

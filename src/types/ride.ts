@@ -5,6 +5,7 @@ export type RideStatusId = string;
 export type TransportModeId = string;
 
 export type CompletedRideInput = {
+  id: string;
   ride_type: RideTypeId;
   alternative_transport_mode: TransportModeId;
   started_at: string;

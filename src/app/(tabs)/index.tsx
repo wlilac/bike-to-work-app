@@ -15,6 +15,7 @@ import {
   type ParticipantStats,
 } from '@/lib/participant-stats';
 
+import { PendingRideRecovery } from '@/components/pending-ride-recovery';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
@@ -214,6 +215,10 @@ export default function HomeScreen() {
               title="Registrar viaje"
               onPress={() => router.push('/register-ride')}
             />
+
+            {session?.user.id ? (
+              <PendingRideRecovery userId={session.user.id} />
+            ) : null}
           </Card>
 
           {/* Statistics */}

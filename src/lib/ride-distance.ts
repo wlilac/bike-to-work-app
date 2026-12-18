@@ -6,7 +6,6 @@ import {
 import type { GpsSample } from './ride-tracker';
 
 const MAX_GPS_ACCURACY_METERS = 25;
-const MIN_MOVEMENT_METERS = 5;
 const MIN_REPORTED_SPEED_MPS = 0.5;
 
 export class RideDistanceTracker {
@@ -75,4 +74,29 @@ export class RideDistanceTracker {
   discardPreviousSample(): void {
     this.previousSample = null;
   }
+
+  getSnapshot(): RideDistanceTrackerSnapshot {
+    return {
+      totalDistanceMeters: this.totalDistanceMeters,
+    };
+  }
+
+  restore(snapshot: RideDistanceTrackerSnapshot): void {
+    if (
+      !Number.isFinite(snapshot.totalDistanceMeters) ||
+      snapshot.totalDistanceMeters < 0
+    ) {
+      throw new Error('Invalid distance tracker snapshot.');
+    }
+
+    this.totalDistanceMeters = snapshot.totalDistanceMeters;
+
+    // Never connect GPS samples across an app interruption.
+    this.previousSample = null;
+  }
 }
+
+export type RideDistanceTrackerSnapshot = {
+  totalDistanceMeters: number;
+};
+

@@ -5,7 +5,6 @@ import { StyleSheet, useColorScheme } from 'react-native';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
 
-
 SplashScreen.preventAutoHideAsync();
 
 
